@@ -126,7 +126,7 @@ def build():
     # Both files are independently verified by the setup bootstrap at startup.
     run(sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile', '--windowed',
         '--name', 'Cosmere-Video-Recording-Suite-Setup', '--version-file', version_info, '--paths', APP, generated)
-    shutil.copyfile(archive, out / PACKAGE_NAME)
+    # The validated payload ZIP is already at dist/PACKAGE_NAME beside Setup.
     # Source archive includes only tracked files; build products/user data cannot leak.
     run('git', 'archive', '--format=zip', '-o', out / ('Cosmere-Video-Recording-Suite-v' + VERSION + '-source.zip'), 'HEAD')
 
