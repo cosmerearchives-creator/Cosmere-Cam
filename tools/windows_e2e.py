@@ -22,7 +22,25 @@ from version import VERSION
 
 
 def run(command, env):
-    subprocess.run([str(x) for x in command], check=True, env=env, timeout=180)
+    import time
+    started = time.monotonic()
+    label = Path(command[0]).name
+    print(f'Windows E2E: starting {label}', flush=True)
+    try:
+        subprocess.run([str(x) for x in command], check=True, env=env, timeout=180)
+    except subprocess.TimeoutExpired as exc:
+        root = Path(command[command.index('--root') + 1]) if '--root' in command else None
+        if root:
+            for folder in (root, root / 'versions'):
+                if folder.exists():
+                    files = list(folder.iterdir())
+                    print(f'Windows E2E timeout at {folder}: {[p.name for p in files[:25]]}', flush=True)
+                    marker = folder / 'bootstrap-stage.txt'
+                    if marker.is_file():
+                        print(f'Windows E2E bootstrap stage: {marker.read_text(encoding="utf-8")}', flush=True)
+        raise
+    finally:
+        print(f'Windows E2E: {label} elapsed {time.monotonic()-started:.1f}s', flush=True)
 
 
 def smoke(root, env):

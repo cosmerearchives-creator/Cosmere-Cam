@@ -18,7 +18,7 @@ def references(data):
     settings=data.get('settings',{})
     if settings.get('background_image'):yield settings['background_image'],False
     for layer in settings.get('media_layers',[]):
-        if layer.get('type') in ('image','video','live2d') and layer.get('path'):yield layer['path'],layer.get('type')=='live2d'
+        if layer.get('type') in ('image','video','live2d','glb') and layer.get('path'):yield layer['path'],layer.get('type')=='live2d'
         for value in layer.get('movement',{}).get('direction_models',{}).values():
             if value:yield value,True
     for model in data.get('model_library',[]):

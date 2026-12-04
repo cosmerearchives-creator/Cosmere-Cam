@@ -128,11 +128,22 @@ def main(argv=None):
     wait_for_pid(args.wait_pid)
     # On normal close the parent launcher may need a moment to release its lock.
     with install_lock(args.root, wait=bool(args.wait_pid)):
+        if os.environ.get('COSMERE_TEST_MODE'):
+            (args.root / 'bootstrap-stage.txt').write_text('lock acquired', encoding='utf-8')
         recover(args.root)
+        if os.environ.get('COSMERE_TEST_MODE'):
+            (args.root / 'bootstrap-stage.txt').write_text('recovery complete', encoding='utf-8')
         if args.install:
             if not args.sha256:
                 raise RuntimeError('Installer package digest required')
             check = args.root / ('bootstrap-' + uuid.uuid4().hex)
+            if os.environ.get('COSMERE_TEST_MODE'):
+                (args.root / 'bootstrap-stage.txt').write_text(
+                    'payload=' + str(args.install) + '; exists=' + str(args.install.is_file()),
+                    encoding='utf-8')
+                print('INSTALL TRACE: verifying and unpacking bootstrap', flush=True)
+            if not args.install.is_file():
+                raise FileNotFoundError('Installer payload ZIP missing; place Cosmere-Cam-Windows-x64.zip beside Setup.exe')
             meta = unpack_package(args.install, check, args.sha256)
             try:
                 stable = args.root / 'CosmereCamLauncher.exe'
@@ -142,7 +153,11 @@ def main(argv=None):
                            'package': str(args.install.resolve()), 'notes': meta.get('notes', '')}
             finally:
                 shutil.rmtree(check)
+            if os.environ.get('COSMERE_TEST_MODE'):
+                print('INSTALL TRACE: bootstrap validated; deploying verified payload', flush=True)
             deploy(args.root, pending)
+            if os.environ.get('COSMERE_TEST_MODE'):
+                print('INSTALL TRACE: deployed; creating shortcut', flush=True)
             shortcut(args.root)
         else:
             pending = read_json(args.root / 'pending.json')
@@ -169,6 +184,9 @@ if __name__ == '__main__':
     try:
         sys.exit(main())
     except Exception as error:
-        if os.name == 'nt' and not '--smoke-test' in sys.argv:
+        if os.environ.get('COSMERE_TEST_MODE'):
+            import traceback
+            traceback.print_exc()
+        elif os.name == 'nt' and '--smoke-test' not in sys.argv:
             ctypes.windll.user32.MessageBoxW(None, str(error), APP_NAME + ' startup', 0x10)
         sys.exit(1)

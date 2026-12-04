@@ -209,8 +209,12 @@ def safe_name(name):
 
 def unpack_package(package, destination, expected):
     """Only extract authenticated content into a NEW, app-owned directory."""
+    if os.environ.get('COSMERE_TEST_MODE'):
+        print('INSTALL TRACE: calculating archive SHA256', flush=True)
     if sha256(package) != expected:
         raise UpdateError('Update package changed after download')
+    if os.environ.get('COSMERE_TEST_MODE'):
+        print('INSTALL TRACE: archive SHA256 verified', flush=True)
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     try:
@@ -229,7 +233,11 @@ def unpack_package(package, destination, expected):
                 if ('live2dcubismcore' in lower or lower.endswith(('.moc3', '.model3.json', '.vst3',
                         '.teleprompter.json', '.mp4', '.mkv', '.wav', '.env'))):
                     raise UpdateError('Private or licensed content in update archive')
+            if os.environ.get('COSMERE_TEST_MODE'):
+                print(f'INSTALL TRACE: extracting {len(infos)} archive entries', flush=True)
             archive.extractall(destination)
+        if os.environ.get('COSMERE_TEST_MODE'):
+            print('INSTALL TRACE: extracted archive; verifying file inventory', flush=True)
         meta = read_json(destination / 'package.json')
         version_key(meta['version'])
         if meta.get('schema') != 1 or not (destination / 'CosmereCam.exe').is_file():
