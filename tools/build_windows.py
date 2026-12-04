@@ -109,19 +109,24 @@ def build():
                 'package': PACKAGE_NAME, 'sha256': sha256(archive), 'size': archive.stat().st_size}
     (out / 'update-manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
     (out / 'release-notes.md').write_text('# ' + APP_NAME + ' v' + VERSION + '\n\n' + RELEASE_NOTES +
-        '\n\nDownload **Cosmere-Video-Recording-Suite-Setup.exe** and run it as your normal Windows user. '
+        '\n\nFor a first-time installation, download **Cosmere-Video-Recording-Suite-Setup.exe** and **Cosmere-Cam-Windows-x64.zip** into the same folder, then run Setup as your normal Windows user. '
         'No Python, administrator rights, or GitHub token needed for public updates. '
         'Alpha17 users who never connected release access need this installer once to enable token-free updates. '
         'Install ReaPlugs 2.36 x64 separately from https://www.reaper.fm/reaplugs/, then add the desired DLLs under Microphone → Recording → Add ReaPlugs / VST2. '
         'ReaEQ, ReaComp, ReaGate and ReaFIR voice processing are verified. MIDI routing, external sidechains, surround output and 32-bit plugins are outside this release. '
         'Licensed Cubism Core and models also remain separate. The standalone native host is GPL-3.0-or-later; its complete corresponding source is included in the source archive.\n', encoding='utf-8')
-    # Installer pins the embedded payload digest at build time. No network or Python setup.
+    # Installer pins the adjacent payload digest at build time. No network or Python setup.
     generated = ROOT / 'build/setup_entry.py'
     generated.write_text('import sys\nfrom pathlib import Path\nfrom windows_launcher import main\n'
-        'payload = Path(sys._MEIPASS) / "' + PACKAGE_NAME + '"\n'
+        'payload = Path(sys.executable).resolve().parent / "' + PACKAGE_NAME + '"\n'
         'sys.exit(main(["--install", str(payload), "--sha256", "' + manifest['sha256'] + '", *sys.argv[1:]]))\n', encoding='utf-8')
+    # A second onefile PyInstaller executable with a huge nested ZIP can stall
+    # during bootloader extraction on Windows CI and on machines with AV scanning.
+    # Instead ship a tiny setup launcher beside the signed-by-digest payload archive.
+    # Both files are independently verified by the setup bootstrap at startup.
     run(sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile', '--windowed',
-        '--name', 'Cosmere-Video-Recording-Suite-Setup', '--version-file', version_info, '--paths', APP, '--add-data', str(archive) + ';.', generated)
+        '--name', 'Cosmere-Video-Recording-Suite-Setup', '--version-file', version_info, '--paths', APP, generated)
+    shutil.copyfile(archive, out / PACKAGE_NAME)
     # Source archive includes only tracked files; build products/user data cannot leak.
     run('git', 'archive', '--format=zip', '-o', out / ('Cosmere-Video-Recording-Suite-v' + VERSION + '-source.zip'), 'HEAD')
 
