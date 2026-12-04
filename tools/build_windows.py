@@ -117,9 +117,18 @@ def build():
         'Licensed Cubism Core and models also remain separate. The standalone native host is GPL-3.0-or-later; its complete corresponding source is included in the source archive.\n', encoding='utf-8')
     # Installer pins the adjacent payload digest at build time. No network or Python setup.
     generated = ROOT / 'build/setup_entry.py'
-    generated.write_text('import sys\nfrom pathlib import Path\nfrom windows_launcher import main\n'
+    generated.write_text('import os\nimport sys\nfrom pathlib import Path\nfrom windows_launcher import main\n'
         'payload = Path(sys.executable).resolve().parent / "' + PACKAGE_NAME + '"\n'
-        'sys.exit(main(["--install", str(payload), "--sha256", "' + manifest['sha256'] + '", *sys.argv[1:]]))\n', encoding='utf-8')
+        'try:\n'
+        '    sys.exit(main(["--install", str(payload), "--sha256", "' + manifest['sha256'] + '", *sys.argv[1:]]))\n'
+        'except Exception as exc:\n'
+        '    if os.environ.get("COSMERE_TEST_MODE"):\n'
+        '        import traceback\n'
+        '        traceback.print_exc()\n'
+        '    else:\n'
+        '        import ctypes\n'
+        '        ctypes.windll.user32.MessageBoxW(None, str(exc), "Cosmere Setup", 0x10)\n'
+        '    sys.exit(1)\n', encoding='utf-8')
     # A second onefile PyInstaller executable with a huge nested ZIP can stall
     # during bootloader extraction on Windows CI and on machines with AV scanning.
     # Instead ship a tiny setup launcher beside the signed-by-digest payload archive.

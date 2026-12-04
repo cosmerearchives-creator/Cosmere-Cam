@@ -138,7 +138,12 @@ def main(argv=None):
                 raise RuntimeError('Installer package digest required')
             check = args.root / ('bootstrap-' + uuid.uuid4().hex)
             if os.environ.get('COSMERE_TEST_MODE'):
+                (args.root / 'bootstrap-stage.txt').write_text(
+                    'payload=' + str(args.install) + '; exists=' + str(args.install.is_file()),
+                    encoding='utf-8')
                 print('INSTALL TRACE: verifying and unpacking bootstrap', flush=True)
+            if not args.install.is_file():
+                raise FileNotFoundError('Installer payload ZIP missing; place Cosmere-Cam-Windows-x64.zip beside Setup.exe')
             meta = unpack_package(args.install, check, args.sha256)
             try:
                 stable = args.root / 'CosmereCamLauncher.exe'
@@ -179,6 +184,9 @@ if __name__ == '__main__':
     try:
         sys.exit(main())
     except Exception as error:
-        if os.name == 'nt' and not '--smoke-test' in sys.argv:
+        if os.environ.get('COSMERE_TEST_MODE'):
+            import traceback
+            traceback.print_exc()
+        elif os.name == 'nt' and '--smoke-test' not in sys.argv:
             ctypes.windll.user32.MessageBoxW(None, str(error), APP_NAME + ' startup', 0x10)
         sys.exit(1)
