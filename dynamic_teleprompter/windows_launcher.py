@@ -133,6 +133,8 @@ def main(argv=None):
             if not args.sha256:
                 raise RuntimeError('Installer package digest required')
             check = args.root / ('bootstrap-' + uuid.uuid4().hex)
+            if os.environ.get('COSMERE_TEST_MODE'):
+                print('INSTALL TRACE: verifying and unpacking bootstrap', flush=True)
             meta = unpack_package(args.install, check, args.sha256)
             try:
                 stable = args.root / 'CosmereCamLauncher.exe'
@@ -142,7 +144,11 @@ def main(argv=None):
                            'package': str(args.install.resolve()), 'notes': meta.get('notes', '')}
             finally:
                 shutil.rmtree(check)
+            if os.environ.get('COSMERE_TEST_MODE'):
+                print('INSTALL TRACE: bootstrap validated; deploying verified payload', flush=True)
             deploy(args.root, pending)
+            if os.environ.get('COSMERE_TEST_MODE'):
+                print('INSTALL TRACE: deployed; creating shortcut', flush=True)
             shortcut(args.root)
         else:
             pending = read_json(args.root / 'pending.json')
