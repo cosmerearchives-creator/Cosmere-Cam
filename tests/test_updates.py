@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dynamic_teleprompter'))
 import update_core as core
+from version import VERSION
 from update_ui import critical_operation, Updates
 
 
@@ -32,6 +33,9 @@ def package(folder, version='0.5.0-alpha17', extra=None):
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_current_release_version_accepted_by_updater(self):
+        self.assertIsInstance(core.version_key(VERSION), tuple)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name) / 'install'
