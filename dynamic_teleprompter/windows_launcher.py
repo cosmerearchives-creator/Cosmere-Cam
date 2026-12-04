@@ -128,7 +128,11 @@ def main(argv=None):
     wait_for_pid(args.wait_pid)
     # On normal close the parent launcher may need a moment to release its lock.
     with install_lock(args.root, wait=bool(args.wait_pid)):
+        if os.environ.get('COSMERE_TEST_MODE'):
+            (args.root / 'bootstrap-stage.txt').write_text('lock acquired', encoding='utf-8')
         recover(args.root)
+        if os.environ.get('COSMERE_TEST_MODE'):
+            (args.root / 'bootstrap-stage.txt').write_text('recovery complete', encoding='utf-8')
         if args.install:
             if not args.sha256:
                 raise RuntimeError('Installer package digest required')

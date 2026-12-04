@@ -35,6 +35,9 @@ def run(command, env):
                 if folder.exists():
                     files = list(folder.iterdir())
                     print(f'Windows E2E timeout at {folder}: {[p.name for p in files[:25]]}', flush=True)
+                    marker = folder / 'bootstrap-stage.txt'
+                    if marker.is_file():
+                        print(f'Windows E2E bootstrap stage: {marker.read_text(encoding="utf-8")}', flush=True)
         raise
     finally:
         print(f'Windows E2E: {label} elapsed {time.monotonic()-started:.1f}s', flush=True)
