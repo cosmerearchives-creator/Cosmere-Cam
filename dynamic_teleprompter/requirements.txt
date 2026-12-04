@@ -7,3 +7,7 @@ keyring>=25,<27
 imageio-ffmpeg==0.8.1
 
 opencv-python>=4.10,<5
+# GPU-rendered glTF/GLB avatars (stage 1: offscreen static pose)
+trimesh>=4.10,<5
+pyrender==0.1.45
+pygltflib>=1.16,<2

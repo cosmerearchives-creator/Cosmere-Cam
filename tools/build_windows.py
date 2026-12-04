@@ -44,6 +44,8 @@ def build():
         '--collect-all', 'vosk', '--collect-all', 'sounddevice',
         '--collect-all', 'imageio_ffmpeg', '--collect-all', 'spellchecker',
         '--collect-all', 'cv2',
+        '--collect-all', 'trimesh', '--collect-all', 'pyrender',
+        '--collect-all', 'pygltflib', '--collect-all', 'OpenGL',
         '--add-data', str(out/'CosmereVST3Host')+';native/vst3',
         '--hidden-import', 'keyring.backends.Windows', '--hidden-import', 'pygrabber.dshow_graph',
         '--add-binary', str(native) + ';native',

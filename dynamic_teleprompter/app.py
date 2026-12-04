@@ -19,6 +19,7 @@ from pathlib import Path
 from recorder import CanvasRecorder, resolve_ffmpeg
 from live2d_models import inspect_model, Live2DModelError
 from live2d_runtime import draw_live2d, live2d_error
+from glb_runtime import draw_glb, glb_error, inspect_glb
 from live2d_idle import DEFAULT_ANIMATION, microphone as lip_microphone
 from live2d_movement import step_motion, DEFAULT_MOVEMENT, select_direction_model
 from voice_matching import match_progress
@@ -815,12 +816,15 @@ def draw_media_layers(painter, layers, canvas_size, foreground=False):
     # Index zero is topmost in editor. All media after text is behind it.
     for index in range(len(layers)-1, -1, -1):
         layer = layers[index]
-        if layer.get('type') not in ('image', 'video', 'live2d') or not layer.get('visible', True):
+        if layer.get('type') not in ('image', 'video', 'live2d', 'glb') or not layer.get('visible', True):
             continue
         if (index < text_index) != foreground:
             continue
         if layer.get('type') == 'live2d':
             draw_live2d(painter, layer, canvas_size)
+            continue
+        if layer.get('type') == 'glb':
+            draw_glb(painter, layer, canvas_size)
             continue
         path = layer.get('path', '')
         pix = (VIDEO_FRAMES.frame(layer, resolve_ffmpeg(VIDEO_FFMPEG_PATH),canvas_size) if layer.get('type') == 'video'
@@ -973,7 +977,7 @@ class VisualLayerEditor(QDialog):
         self.items.currentRowChanged.connect(self.select_layer)
         left.addWidget(self.items)
         for action_row in [
-            [('Image…', self.add_image), ('Video…', self.add_video), ('Live2D…', self.add_live2d), ('Model Info', self.model_info), ('Idle Animation…', self.edit_idle_animation), ('Movement…', self.edit_movement)],
+            [('Image…', self.add_image), ('Video…', self.add_video), ('Live2D…', self.add_live2d), ('GLB 3D…', self.add_glb), ('Model Info', self.model_info), ('Idle Animation…', self.edit_idle_animation), ('Movement…', self.edit_movement)],
             [('Model Library…', self.open_model_library), ('Next Model', self.next_model)],
             [('Rename', self.rename_layer), ('Duplicate', self.duplicate_layer), ('Remove', self.remove_layer), ('↑', lambda: self.move(-1)), ('↓', lambda: self.move(1))],
         ]:
@@ -1154,7 +1158,7 @@ class VisualLayerEditor(QDialog):
         row = self.items.currentRow()
         if row < 0 or row >= len(self.main.media_layers): return
         layer = self.main.media_layers[row]
-        if layer.get('type') not in ('image', 'video', 'live2d', 'text') or layer.get('locked'): return
+        if layer.get('type') not in ('image', 'video', 'live2d', 'glb', 'text') or layer.get('locked'): return
         current = QColor(layer.get('key_color', '#00ff00'))
         selected = QColorDialog.getColor(current, self, 'Choose chroma key color')
         if not selected.isValid(): return
@@ -1319,7 +1323,7 @@ class VisualLayerEditor(QDialog):
         if row < 0 or row >= len(self.main.media_layers):
             return
         layer = self.main.media_layers[row]
-        if layer.get('type') not in ('image', 'video', 'live2d', 'text') or layer.get('locked'):
+        if layer.get('type') not in ('image', 'video', 'live2d', 'glb', 'text') or layer.get('locked'):
             return
         layer['x'] = max(-200, min(200, float(layer.get('x', 0)) + dx))
         layer['y'] = max(-200, min(200, float(layer.get('y', 0)) + dy))
@@ -1333,14 +1337,14 @@ class VisualLayerEditor(QDialog):
         self.items.clear()
         for layer in self.main.media_layers:
             prefix = '👁 ' if layer.get('visible', True) else '○ '
-            self.items.addItem(prefix + layer.get('name', 'Layer') + (' [Cubism mesh preview]' if layer.get('type') == 'live2d' else ''))
+            self.items.addItem(prefix + layer.get('name', 'Layer') + (' [Cubism mesh preview]' if layer.get('type') == 'live2d' else ' [3D GLB]' if layer.get('type') == 'glb' else ''))
         self.items.blockSignals(False)
         if self.items.count(): self.items.setCurrentRow(min(selected, self.items.count()-1))
 
     def select_layer(self, row):
         if row < 0 or row >= len(self.main.media_layers): return
         layer = self.main.media_layers[row]
-        editable = layer.get('type') in ('image','video','live2d','text')
+        editable = layer.get('type') in ('image','video','live2d','glb','text')
         for control in (self.text_font, self.text_size, self.text_color):
             control.setEnabled(layer.get('type') == 'text' and not layer.get('locked', False))
         self.text_font.blockSignals(True)
@@ -1387,7 +1391,7 @@ class VisualLayerEditor(QDialog):
         row = self.items.currentRow()
         if row < 0 or row >= len(self.main.media_layers): return
         layer = self.main.media_layers[row]
-        if layer.get('type') not in ('image','video','live2d','text'): return
+        if layer.get('type') not in ('image','video','live2d','glb','text'): return
         if layer.get('locked', False) and self.locked.isChecked(): return
         layer.update(tracking=self.tracking.isChecked(), visible=self.visible.isChecked(), x=self.x.value(), y=self.y.value(),
                      scale=self.scale.value(), opacity=self.opacity.value(),
@@ -1444,6 +1448,20 @@ class VisualLayerEditor(QDialog):
         self.main.render()
         self.refresh_items(0)
         self.model_info()
+
+    def add_glb(self):
+        path, _ = QFileDialog.getOpenFileName(self, 'Import a 3D avatar', '', 'glTF binary models (*.glb)')
+        if not path:
+            return
+        try:
+            report = inspect_glb(path)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, 'GLB import failed', str(exc))
+            return
+        self.main.media_layers.insert(0, dict(type='glb', name=report['name'], path=report['path'],
+                                              visible=True, x=0, y=0, scale=1, opacity=100))
+        self.main.render()
+        self.refresh_items(0)
 
     def open_model_library(self):
         row = self.items.currentRow()
@@ -1757,7 +1775,7 @@ class OutputWindow(QWidget):
             try:
                 if getattr(self, 'capture_editable', False):
                     text_index=next((i for i,e in enumerate(self.scene._media_layers) if e.get('type')=='text'),len(self.scene._media_layers))
-                    has_foreground=any(e.get('visible',True) and e.get('type') in ('image','video','live2d') for e in self.scene._media_layers[:text_index])
+                    has_foreground=any(e.get('visible',True) and e.get('type') in ('image','video','live2d','glb') for e in self.scene._media_layers[:text_index])
                     if has_foreground:
                         foreground=QImage(width,height,QImage.Format.Format_ARGB32_Premultiplied)
                         foreground.fill(Qt.GlobalColor.transparent)
