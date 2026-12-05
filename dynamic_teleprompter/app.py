@@ -19,7 +19,7 @@ from pathlib import Path
 from recorder import CanvasRecorder, resolve_ffmpeg
 from live2d_models import inspect_model, Live2DModelError
 from live2d_runtime import draw_live2d, live2d_error
-from glb_runtime import draw_glb, glb_error, inspect_glb
+from glb_runtime import draw_glb, glb_error, glb_status, inspect_glb
 from live2d_idle import DEFAULT_ANIMATION, microphone as lip_microphone
 from live2d_movement import step_motion, DEFAULT_MOVEMENT, select_direction_model
 from voice_matching import match_progress
@@ -1047,10 +1047,15 @@ class VisualLayerEditor(QDialog):
         self.text_note = QLabel('Select a layer to adjust it. Chroma key, color adjustments and sharpness are applied to the project canvas and recording. Negative sharpness softens; positive values sharpen.')
         self.text_note.setWordWrap(True)
         right.addWidget(self.text_note)
+        self.glb_status_label = QLabel('')
+        self.glb_status_label.setWordWrap(True)
+        self.glb_status_label.hide()
+        right.addWidget(self.glb_status_label)
         right.addStretch()
         self.preview_timer = QTimer(self)
         self.preview_timer.setInterval(33)
         self.preview_timer.timeout.connect(self.preview.update)
+        self.preview_timer.timeout.connect(self._refresh_glb_status)
         self.preview_timer.start()
         close = QPushButton('Close Editor')
         close.clicked.connect(self.close)
@@ -1330,6 +1335,19 @@ class VisualLayerEditor(QDialog):
         self.main.render()
         self.select_layer(row)
         self.preview.update()
+
+    def _refresh_glb_status(self):
+        row = self.items.currentRow()
+        layers = self.main.media_layers
+        if row < 0 or row >= len(layers) or layers[row].get('type') != 'glb':
+            self.glb_status_label.hide()
+            return
+        status = glb_status(layers[row].get('path', ''))
+        message = '3D avatar: ' + status[:240]
+        self.glb_status_label.setToolTip(status)
+        if self.glb_status_label.text() != message:
+            self.glb_status_label.setText(message)
+        self.glb_status_label.show()
 
     def refresh_items(self, selected=None):
         if selected is None: selected = max(self.items.currentRow(), 0)
