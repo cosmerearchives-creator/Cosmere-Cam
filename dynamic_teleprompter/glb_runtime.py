@@ -37,6 +37,19 @@ def inspect_glb(path):
     return {'path': str(source), 'name': source.stem, 'bytes': declared}
 
 
+def camera_pose_y_up(distance, radius):
+    """Camera frame for glTF's +Y-up, +Z-facing model coordinates."""
+    import numpy as np
+    pose = np.eye(4)
+    pose[:3, 3] = [0., radius * .08, distance]
+    forward = -pose[:3, 3] / np.linalg.norm(pose[:3, 3])
+    right = np.cross(forward, np.array([0., 1., 0.]))
+    right /= np.linalg.norm(right)
+    up = np.cross(right, forward)
+    pose[:3, 0], pose[:3, 1], pose[:3, 2] = right, up, -forward
+    return pose
+
+
 def _render(job):
     """Worker-only scene load and offscreen OpenGL draw; return copied RGBA bytes."""
     import numpy as np
@@ -55,17 +68,8 @@ def _render(job):
     rendered = pyrender.Scene.from_trimesh_scene(scene, bg_color=[0, 0, 0, 0], ambient_light=[.55, .55, .55])
     camera = pyrender.PerspectiveCamera(yfov=math.radians(38), aspectRatio=width / height)
     distance = radius / math.sin(math.radians(19)) * 1.15
-    pose = np.eye(4)
-    pose[:3, 3] = [0, -distance, radius * .18]
-    # The camera looks along local -Z. Use a stable upright look-at frame.
-    eye = pose[:3, 3]
-    target = np.zeros(3)
-    forward = target - eye
-    forward /= np.linalg.norm(forward)
-    right = np.cross(forward, np.array([0., 0., 1.]))
-    right /= np.linalg.norm(right)
-    up = np.cross(right, forward)
-    pose[:3, 0], pose[:3, 1], pose[:3, 2] = right, up, -forward
+    # glTF 2.0 is Y-up. The old Z-up camera viewed humanoids edge-on.
+    pose = camera_pose_y_up(distance, radius)
     rendered.add(camera, pose=pose)
     light = pyrender.DirectionalLight(color=np.ones(3), intensity=2.0)
     rendered.add(light, pose=pose)
