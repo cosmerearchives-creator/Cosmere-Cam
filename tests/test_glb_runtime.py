@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "dynamic_teleprompter"))
 from PySide6.QtGui import QImage, QPainter
-from glb_runtime import inspect_glb, draw_glb, glb_error
+from glb_runtime import inspect_glb, draw_glb, glb_error, camera_pose_y_up
 from project_package import references
 
 
@@ -21,6 +21,13 @@ class GLBTests(unittest.TestCase):
         self.assertEqual(inspect_glb(self.asset)["name"], "glb_test_primitive")
         with self.assertRaises(ValueError):
             inspect_glb(self.asset.with_suffix(".txt"))
+
+    def test_gltf_camera_is_y_up_not_z_up(self):
+        pose = camera_pose_y_up(distance=4.0, radius=1.0)
+        self.assertGreater(float(pose[1, 1]), .99)
+        self.assertGreater(float(pose[0, 0]), .99)
+        self.assertGreater(float(pose[2, 3]), 0)
+        self.assertAlmostEqual(float(pose[2, 1]), -.02, delta=.04)
 
     def test_portable_project_includes_glb(self):
         project = {"settings": {"media_layers": [
