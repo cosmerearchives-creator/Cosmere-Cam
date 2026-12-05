@@ -86,6 +86,21 @@ def glb_error(path):
         return _errors.get(str(path), '')
 
 
+def glb_status(path):
+    """Expose asynchronous renderer failures instead of leaving an empty preview."""
+    path = str(path)
+    with _lock:
+        error = _errors.get(path)
+        if error:
+            return 'Error: ' + error
+        entries = [entry for key, entry in _entries.items() if key[0] == path]
+        if any(not entry['image'].isNull() for entry in entries):
+            return 'Ready'
+        if any(entry['future'] is not None for entry in entries):
+            return 'Rendering...'
+        return 'Waiting for preview'
+
+
 def _complete(key, future, width, height):
     try:
         blob = future.result()
